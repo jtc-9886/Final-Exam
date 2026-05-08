@@ -1,0 +1,292 @@
+import pandas as pd
+import numpy as np
+
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.compose import ColumnTransformer
+
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler, OneHotEncoder
+
+from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
+
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+
+data = {
+    "player": [
+        "Erling Haaland",
+        "Kylian Mbappe",
+        "Jude Bellingham",
+        "Vinicius Jr",
+        "Pedri",
+        "Musiala",
+        "Saka",
+        "Wirtz",
+        "Foden",
+        "Palmer"
+    ],
+    "age": [25, 26, 22, 24, 22, 22, 24, 21, 24, 23],
+    "position": [
+        "ST","ST","CAM","LW","CM","CAM","RW","CAM","CAM","CAM"
+    ],
+    "value_eur": [
+        200e6, 200e6, 160e6, 150e6, 140e6,
+        130e6, 130e6, 120e6, 120e6, 120e6
+    ]
+}
+
+df = pd.DataFrame(data)
+
+print("Shape of DataFrame:", df.shape)
+print("First 5 rows of DataFrame:\n")
+display(df.head())
+print("DataFrame Info:\n")
+df.info()
+
+
+# -------------------------
+# 2. Choose target variable
+# -------------------------
+
+target = "value_eur"
+
+# Remove rows where target is missing
+df = df.dropna(subset=[target])
+
+
+# -------------------------
+# 3. Select useful features
+# -------------------------
+
+features = [
+    "age",
+    "position" # Include 'position' for categorical feature example
+    # Other features commented out as they are not in the current dataset
+    # "height_cm",
+    # "weight_kg",
+    # "overall",
+    # "potential",
+    # "wage_eur",
+    # "international_reputation",
+    # "weak_foot",
+    # "skill_moves",
+    # "pace",
+    # "shooting",
+    # "passing",
+    # "dribbling",
+    # "defending",
+    # "physic",
+    # "club_name",
+    # "league_name",
+    # "nationality_name",
+    # "preferred_foot",
+    # "player_positions"
+]
+
+# Keep only columns that exist in your dataset
+features = [col for col in features if col in df.columns]
+
+X = df[features]
+y = df[target]
+
+
+# -------------------------
+# 4. Identify numeric and categorical columns
+# -------------------------
+
+numeric_features = X.select_dtypes(include=["int64", "float64"]).columns.tolist()
+categorical_features = X.select_dtypes(include=["object"]).columns.tolist()
+
+print("Numeric features:", numeric_features)
+print("Categorical features:", categorical_features)
+
+
+# -------------------------
+# 5. Train/test split
+# -------------------------
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42
+)
+
+
+# -------------------------
+# 6. Preprocessing pipelines
+# -------------------------
+
+numeric_pipeline = Pipeline(steps=[
+    ("imputer", SimpleImputer(strategy="median")),
+    ("scaler", StandardScaler())
+])
+
+categorical_pipeline = Pipeline(steps=[
+    ("imputer", SimpleImputer(strategy="most_frequent")),
+    ("encoder", OneHotEncoder(handle_unknown="ignore"))
+])
+
+preprocessor = ColumnTransformer(transformers=[
+    ("num", numeric_pipeline, numeric_features),
+    ("cat", categorical_pipeline, categorical_features)
+])
+
+
+# -------------------------
+# 7. Build models
+# -------------------------
+
+models = {
+    "Linear Regression": LinearRegression(),
+    "Ridge Regression": Ridge(alpha=1.0),
+    "Random Forest": RandomForestRegressor(
+        n_estimators=200,
+        random_state=42
+    ),
+    "Gradient Boosting": GradientBoostingRegressor(
+        n_estimators=200,
+        learning_rate=0.05,
+        max_depth=3,
+        random_state=42
+    )
+}
+# -------------------------
+# 8. Train and evaluate models
+# -------------------------
+
+results = []
+
+for name, model in models.items():
+    pipeline = Pipeline(steps=[
+        ("preprocessor", preprocessor),
+        ("model", model)
+    ])
+
+    pipeline.fit(X_train, y_train)
+    y_pred = pipeline.predict(X_test)
+
+    mae = mean_absolute_error(y_test, y_pred)
+    rmse = np.sqrt(mean_squared_error(y_test, y_pred))
+    r2 = r2_score(y_test, y_pred)
+
+    results.append({
+        "Model": name,
+        "MAE": mae,
+        "RMSE": rmse,
+        "R2 Score": r2
+    })
+
+results_df = pd.DataFrame(results)
+results_df = results_df.sort_values(by="RMSE")
+
+print(results_df)
+
+
+# -------------------------
+# 9. Train final best model
+# -------------------------
+
+best_model = GradientBoostingRegressor(
+    n_estimators=200,
+    learning_rate=0.05,
+    max_depth=3,
+    random_state=42
+)
+
+final_pipeline = Pipeline(steps=[
+    ("preprocessor", preprocessor),
+    ("model", best_model)
+])
+
+final_pipeline.fit(X_train, y_train)
+
+final_predictions = final_pipeline.predict(X_test)
+
+
+# -------------------------
+# 10. Compare actual vs predicted values
+# -------------------------
+
+comparison = pd.DataFrame({
+    "Actual Value": y_test,
+    "Predicted Value": final_predictions
+})
+
+print(comparison.head(10))
+
+
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.model_selection import train_test_split # Added import for train_test_split
+
+# -------------------------
+# 10. Compare actual vs predicted values
+# -------------------------
+
+# Re-running necessary steps to ensure y_test and final_predictions are defined
+# This is done because a NameError was encountered, suggesting these variables
+# were not present in the kernel's memory during execution of this cell.
+
+# Step 5. Train/test split (re-run to ensure X_train, X_test, y_train, y_test are defined)
+if 'y_test' not in locals(): # Check if y_test is already defined to avoid unnecessary re-runs
+    print("Warning: Re-running train_test_split to define y_test and other split variables.")
+    # Assuming X and y are available from earlier cells
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
+        test_size=0.2,
+        random_state=42
+    )
+
+# Step 9. Train final best model and get predictions (re-run if final_predictions is not defined)
+if 'final_predictions' not in locals(): # Check if final_predictions is already defined
+    print("Warning: Re-training final model and predicting to define final_predictions.")
+    # Assuming preprocessor and best_model are available from earlier cells
+    final_pipeline = Pipeline(steps=[
+        ("preprocessor", preprocessor),
+        ("model", best_model)
+    ])
+    final_pipeline.fit(X_train, y_train)
+    final_predictions = final_pipeline.predict(X_test)
+
+
+# Generate predictions for the entire dataset to show all players
+all_predictions = final_pipeline.predict(X)
+
+# Create a comparison DataFrame for all players
+comparison_all = pd.DataFrame({
+    "player": df['player'], # Assuming 'player' column exists in original df
+    "Actual Value": y,
+    "Predicted Value": all_predictions
+})
+
+# --- Graph 1: Scatter plot of Actual vs. Predicted Values (All Players) ---
+plt.figure(figsize=(10, 8))
+sns.scatterplot(x='Actual Value', y='Predicted Value', data=comparison_all, hue='player', s=100)
+plt.title('Actual vs. Predicted Player Values (All Players - Scatter Plot)')
+plt.xlabel('Actual Value (EUR)')
+plt.ylabel('Predicted Value (EUR)')
+plt.grid(True, linestyle='--', alpha=0.7)
+
+# Add a line representing perfect predictions
+min_val_all = min(comparison_all['Actual Value'].min(), comparison_all['Predicted Value'].min())
+max_val_all = max(comparison_all['Actual Value'].max(), comparison_all['Predicted Value'].max())
+plt.plot([min_val_all, max_val_all], [min_val_all, max_val_all], color='red', linestyle='--', label='Perfect Prediction')
+plt.legend(bbox_to_anchor=(1.05, 1), loc='upper left')
+plt.tight_layout()
+plt.show()
+
+# --- Graph 2: Bar chart comparing Actual vs. Predicted Values for each Player ---
+plt.figure(figsize=(12, 7))
+comparison_all_melted = comparison_all.melt(id_vars=['player'], var_name='Type', value_name='Value')
+sns.barplot(x='player', y='Value', hue='Type', data=comparison_all_melted, palette='viridis')
+plt.title('Actual vs. Predicted Player Values (Bar Chart)')
+plt.xlabel('Player')
+plt.ylabel('Value (EUR)')
+plt.xticks(rotation=45, ha='right')
+plt.grid(axis='y', linestyle='--', alpha=0.7)
+plt.tight_layout()
+plt.show()
